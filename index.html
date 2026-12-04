@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0e17" />
+<title>TRAP DEVIL — Level Devil Style Trap Platformer</title>
+<link rel="manifest" href="manifest.json" />
+<style>
+  :root {
+    --bg: #070a12;
+    --panel: #111626;
+    --panel-border: #232c47;
+    --text: #eef2ff;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --danger: #f43f5e;
+    --warn: #fbbf24;
+    --ok: #22c55e;
+  }
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+
+  .portrait-gate {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #060911;
+    color: var(--text);
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    text-align: center;
+  }
+  .portrait-card {
+    max-width: 380px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 18px 16px;
+  }
+  .rotate-icon {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .portrait-card h2 {
+    margin: 0 0 6px;
+    font-size: 1.05rem;
+    color: #f8fafc;
+  }
+  .portrait-card p {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+
+  @media (orientation: portrait) {
+    .portrait-gate { display: flex; }
+    .app { display: none !important; }
+  }
+
+  /* Strictly locked to 100dvh so it never overflows or looks oversized */
+  .app {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .header {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .title-block {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .title-block h1 {
+    margin: 0;
+    font-size: 0.86rem;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    line-height: 1.1;
+  }
+  .title-block p {
+    margin: 1px 0 0;
+    font-size: 0.64rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stats {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .pill {
+    background: #0b0f1d;
+    border: 1px solid var(--panel-border);
+    border-radius: 7px;
+    padding: 2px 6px;
+    font-size: 0.66rem;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+  }
+  .pill strong { color: var(--accent); }
+  .pill.deaths strong { color: var(--danger); }
+  .pill.size strong { color: var(--warn); }
+
+  button.btn {
+    background: #172038;
+    color: var(--text);
+    border: 1px solid #2d3b61;
+    border-radius: 7px;
+    padding: 3px 7px;
+    font-size: 0.66rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button.btn:hover { background: #1f2b4b; }
+  button.btn.danger {
+    background: rgba(244, 63, 94, 0.14);
+    border-color: rgba(244, 63, 94, 0.45);
+    color: #fda4af;
+  }
+
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 110px;
+    background: #0b1120;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .toast {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    color: #f8fafc;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    white-space: nowrap;
+    z-index: 5;
+  }
+  .toast.show { opacity: 1; }
+
+  .controls-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .move-group, .jump-group {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .touch-btn {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    border-radius: 8px;
+    height: 32px;
+    min-width: 58px;
+    padding: 0 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .touch-btn:active, .touch-btn.active {
+    background: #1e293b;
+    border-color: var(--accent);
+    transform: scale(0.97);
+  }
+  .touch-btn.jump {
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    border: none;
+    min-width: 90px;
+  }
+
+  .history-panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .history-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .history-top h2 {
+    margin: 0;
+    font-size: 0.7rem;
+    color: var(--text);
+  }
+  .history-actions {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .level-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-height: 40px;
+    overflow-y: auto;
+  }
+  .level-card {
+    background: #0b0f1d;
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 2px 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text);
+    font-size: 0.64rem;
+    font-weight: 700;
+  }
+  .level-card:hover { border-color: var(--accent); }
+  .level-card.current {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+  }
+  .badge {
+    font-size: 0.56rem;
+    padding: 1px 4px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .badge.cleared { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+  .badge.playing { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+  .badge.unreached { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; }
+  .level-deaths { font-size: 0.62rem; color: #fda4af; }
+</style>
+</head>
+<body>
+<div class="portrait-gate" id="portraitGate" aria-live="polite">
+  <div class="portrait-card">
+    <div class="rotate-icon">LANDSCAPE ONLY</div>
+    <h2>Pehle Landscape Mode Mein Aaiye</h2>
+    <p>Ye game sirf landscape mode mein chalta hai. Khelne ke liye screen ko landscape mein ghumayein.</p>
+  </div>
+</div>
+
+<div class="app" id="gameApp">
+  <div class="header">
+    <div class="title-block">
+      <h1>TRAP DEVIL</h1>
+      <p id="levelSubtitle">Level 1 (Easy): Unchi-nichi zameen par chalo, SMALL/NORMAL button try karo aur portal tak pahuncho!</p>
+    </div>
+    <div class="stats">
+      <div class="pill">Lvl: <strong id="hudLevel">1</strong></div>
+      <div class="pill size">Size: <strong id="hudSize">Normal</strong></div>
+      <div class="pill deaths">Deaths: <strong id="hudDeaths">0</strong></div>
+      <button class="btn" id="btnSound">Sound: ON</button>
+      <button class="btn" id="btnResetLevel">Reset (R)</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap" id="stageWrap">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+    <div class="toast" id="toast">Level Reset!</div>
+  </div>
+
+  <div class="controls-bar">
+    <div class="move-group">
+      <button class="touch-btn" id="btnLeft" aria-label="Move Left">&#8592; LEFT</button>
+      <button class="touch-btn" id="btnRight" aria-label="Move Right">RIGHT &#8594;</button>
+    </div>
+    <div class="jump-group">
+      <button class="touch-btn jump" id="btnJump" aria-label="Jump">JUMP</button>
+    </div>
+  </div>
+
+  <div class="history-panel">
+    <div class="history-top">
+      <h2>Played Levels &amp; Deaths (<span id="playedCount">0</span>)</h2>
+      <div class="history-actions">
+        <button class="btn" id="btnToggleHistory">Hide List</button>
+        <button class="btn danger" id="btnClearHistory">Clear</button>
+      </div>
+    </div>
+    <div class="level-grid" id="levelGrid"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const LOGICAL_W = 960;
+  const LOGICAL_H = 540;
+  const GROUND_BASE_Y = 540;
+  const STORAGE_KEY = "trap_devil_progress_v7";
+
+  const keys = { left: false, right: false, jumpHeld: false };
+
+  function isLandscapeMode() {
+    return window.innerWidth >= window.innerHeight;
+  }
+
+  function tryLockLandscape() {
+    if (screen.orientation && typeof screen.orientation.lock === "function") {
+      screen.orientation.lock("landscape").catch(() => {});
+    }
+  }
+
+  function syncOrientationGate() {
+    if (!isLandscapeMode()) {
+      keys.left = false;
+      keys.right = false;
+      keys.jumpHeld = false;
+    }
+  }
+
+  window.addEventListener("orientationchange", () => {
+    tryLockLandscape();
+    syncOrientationGate();
+    fitCanvas();
+    draw();
+  });
+  window.addEventListener("resize", () => {
+    syncOrientationGate();
+    fitCanvas();
+    draw();
+  });
+  tryLockLandscape();
+
+  const stageWrap = document.getElementById("stageWrap");
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const hudLevel = document.getElementById("hudLevel");
+  const hudSize = document.getElementById("hudSize");
+  const hudDeaths = document.getElementById("hudDeaths");
+  const levelSubtitle = document.getElementById("levelSubtitle");
+  const btnSound = document.getElementById("btnSound");
+  const btnResetLevel = document.getElementById("btnResetLevel");
+  const btnToggleHistory = document.getElementById("btnToggleHistory");
+  const btnClearHistory = document.getElementById("btnClearHistory");
+  const levelGrid = document.getElementById("levelGrid");
+  const playedCountEl = document.getElementById("playedCount");
+  const toastEl = document.getElementById("toast");
+
+  function fitCanvas() {
+    const wrapRect = stageWrap.getBoundingClientRect();
+    const cssW = Math.max(240, Math.round(wrapRect.width || window.innerWidth - 16 || LOGICAL_W));
+    const cssH = Math.max(110, Math.round(wrapRect.height || 200 || LOGICAL_H));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+  }
+
+  let soundEnabled = true;
+  let audioCtx = null;
+  function playTone(freq, duration, type = "sine", gainVal = 0.07, slideTo = null) {
+    if (!soundEnabled || !isLandscapeMode()) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + duration);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    } catch (_) {}
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1300);
+  }
+
+  function defaultState() {
+    return {
+      currentLevel: 1,
+      totalDeaths: 0,
+      levels: { 1: { visited: true, cleared: false, deaths: 0 } }
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return defaultState();
+      const state = {
+        currentLevel: Math.max(1, Number(parsed.currentLevel) || 1),
+        totalDeaths: Math.max(0, Number(parsed.totalDeaths) || 0),
+        levels: parsed.levels && typeof parsed.levels === "object" ? parsed.levels : {}
+      };
+      if (!state.levels[1]) state.levels[1] = { visited: true, cleared: false, deaths: 0 };
+      state.levels[state.currentLevel] = {
+        visited: true,
+        cleared: Boolean(state.levels[state.currentLevel]?.cleared),
+        deaths: Math.max(0, Number(state.levels[state.currentLevel]?.deaths) || 0)
+      };
+      return state;
+    } catch (_) {
+      return defaultState();
+    }
+  }
+
+  let progress = loadState();
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (_) {}
+  }
+  function ensureLevelEntry(lvl) {
+    if (!progress.levels[lvl]) progress.levels[lvl] = { visited: true, cleared: false, deaths: 0 };
+    else progress.levels[lvl].visited = true;
+  }
+
+  function renderHistoryUI() {
+    hudLevel.textContent = String(progress.currentLevel);
+    hudDeaths.textContent = String(progress.totalDeaths);
+    const nums = Object.keys(progress.levels).map(Number).filter((n) => Number.isFinite(n) && n >= 1).sort((a, b) => a - b);
+    playedCountEl.textContent = String(nums.length);
+    levelGrid.innerHTML = "";
+
+    for (const lvl of nums) {
+      const info = progress.levels[lvl];
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card" + (lvl === progress.currentLevel ? " current" : "");
+      card.title = `Click to play Level ${lvl}`;
+      const badgeClass = lvl === progress.currentLevel ? "playing" : info.cleared ? "cleared" : "unreached";
+      const badgeText = lvl === progress.currentLevel ? "Playing" : info.cleared ? "Cleared" : "In Progress";
+      card.innerHTML = `
+        <span>Lvl ${lvl}</span>
+        <span class="badge ${badgeClass}">${badgeText}</span>
+        <span class="level-deaths">D:${info.deaths || 0}</span>
+      `;
+      card.addEventListener("click", () => {
+        if (!isLandscapeMode()) return;
+        loadLevel(lvl, false);
+        showToast(`Switched to Level ${lvl}`);
+      });
+      levelGrid.appendChild(card);
+    }
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const SIZE_PRESETS = {
+    small: { label: "Small", w: 16, h: 20, jumpScale: 0.96, speedScale: 1.08 },
+    normal: { label: "Normal", w: 26, h: 34, jumpScale: 1.0, speedScale: 1.0 },
+    big: { label: "Big", w: 38, h: 48, jumpScale: 1.08, speedScale: 0.92 }
+  };
+
+  function addTerrainBlock(terrainBlocks, x, topY, w) {
+    terrainBlocks.push({
+      x,
+      y: topY,
+      w,
+      h: GROUND_BASE_Y - topY,
+      isGround: true
+    });
+  }
+
+  // Ground blocks that look identical to regular ground blocks (no highlight/color/border difference)
+  // and vanish immediately the moment the player touches/steps on them!
+  function addVanishGround(vanishGrounds, x, topY, w) {
+    vanishGrounds.push({
+      x,
+      y: topY,
+      w,
+      h: GROUND_BASE_Y - topY,
+      isGround: true,
+      gone: false
+    });
+  }
+
+  function generateLevel(levelNum) {
+    const rng = mulberry32(levelNum * 2654435761 + 9973);
+    const terrainBlocks = [];
+    const vanishGrounds = [];
+    const spikes = [];
+    const saws = [];
+    const bows = [];
+    const arrows = [];
+    const lasers = [];
+    const floorButtons = [];
+    const portals = [];
+
+    let subtitle = "";
+
+    if (levelNum === 1) {
+      subtitle = "Level 1 (Easy): Unchi-nichi zameen par chalo, SMALL/NORMAL button try karo aur portal tak pahuncho!";
+      addTerrainBlock(terrainBlocks, 0, 430, 240);
+      addTerrainBlock(terrainBlocks, 240, 392, 190);
+      addTerrainBlock(terrainBlocks, 485, 415, 225);
+      addTerrainBlock(terrainBlocks, 710, 378, 250);
+
+      floorButtons.push({ x: 140, y: 416, w: 36, h: 14, action: "small", label: "SMALL", pressed: false });
+      floorButtons.push({ x: 315, y: 378, w: 40, h: 14, action: "normal", label: "NORMAL", pressed: false });
+      floorButtons.push({ x: 575, y: 401, w: 36, h: 14, action: "big", label: "BIG", pressed: false });
+
+      portals.push({ x: 865, y: 330, w: 30, h: 48, isCorrect: true, tag: "GOAL" });
+
+      return { levelNum, subtitle, spawn: { x: 44, y: 390 }, terrainBlocks, vanishGrounds, spikes, saws, bows, arrows, lasers, floorButtons, portals };
+    }
+
+    if (levelNum === 2) {
+      subtitle = "Level 2: Kuch zameen chhute hi gayab ho sakti hai! Kante aur portals ka dhyan rakho.";
+      addTerrainBlock(terrainBlocks, 0, 440, 220);
+      addTerrainBlock(terrainBlocks, 220, 398, 120);
+      // Looks like normal ground right next to it, but vanishes on touch!
+      addVanishGround(vanishGrounds, 340, 398, 85);
+      // pit 425..480
+      addTerrainBlock(terrainBlocks, 480, 425, 230);
+      addTerrainBlock(terrainBlocks, 710, 382, 250);
+
+      floorButtons.push({ x: 135, y: 426, w: 36, h: 14, action: "small", label: "SMALL", pressed: false });
+      floorButtons.push({ x: 530, y: 411, w: 40, h: 14, action: "normal", label: "NORMAL", pressed: false });
+
+      spikes.push({ x: 615, baseY: 425, y: 407, w: 28, h: 18, hidden: false, triggered: true, triggerDist: 0 });
+
+      portals.push({ x: 760, y: 334, w: 28, h: 48, isCorrect: false, tag: "P1" });
+      portals.push({ x: 875, y: 334, w: 28, h: 48, isCorrect: true, tag: "P2" });
+
+      return { levelNum, subtitle, spawn: { x: 44, y: 400 }, terrainBlocks, vanishGrounds, spikes, saws, bows, arrows, lasers, floorButtons, portals };
+    }
+
+    if (levelNum === 3) {
+      subtitle = "Level 3: Neechli chhat ke neeche SMALL se jao; normal dikhne wali zameen chhute hi gayab ho sakti hai!";
+      addTerrainBlock(terrainBlocks, 0, 435, 250);
+      terrainBlocks.push({ x: 155, y: 377, w: 52, h: 34, isGround: false });
+      floorButtons.push({ x: 95, y: 421, w: 36, h: 14, action: "small", label: "SMALL", pressed: false });
+
+      addTerrainBlock(terrainBlocks, 250, 396, 175);
+      floorButtons.push({ x: 300, y: 382, w: 40, h: 14, action: "normal", label: "NORMAL", pressed: false });
+
+      // Disguised ground block that disappears immediately upon touch
+      addVanishGround(vanishGrounds, 465, 396, 145);
+
+      addTerrainBlock(terrainBlocks, 650, 368, 310);
+      spikes.push({ x: 715, baseY: 368, y: 386, w: 28, h: 18, hidden: true, triggered: false, triggerDist: 85 });
+
+      portals.push({ x: 790, y: 320, w: 28, h: 48, isCorrect: true, tag: "P1" });
+      portals.push({ x: 885, y: 320, w: 28, h: 48, isCorrect: false, tag: "P2" });
+
+      return { levelNum, subtitle, spawn: { x: 38, y: 395 }, terrainBlocks, vanishGrounds, spikes, saws, bows, arrows, lasers, floorButtons, portals };
+    }
+
+    const allowSaws = levelNum >= 4;
+    const allowBows = levelNum >= 5;
+    const allowLasers = levelNum >= 6;
+    const allowTrapPads = levelNum >= 4;
+
+    if (levelNum === 4) subtitle = "Level 4: Ghoomti hui ARI (Saw) + touch hote hi gayab hone wali zameen!";
+    else if (levelNum === 5) subtitle = "Level 5: TEER-KAMAN (Bow & Arrow) se bach kar niklo!";
+    else if (levelNum === 6) subtitle = "Level 6: LASER beam aur 3 portals!";
+    else subtitle = `Level ${levelNum}: Unchi-nichi zameen, traps aur fake portals se bach kar aage badho!`;
+
+    let cursorX = 0;
+    let cursorY = 435;
+    const blockCount = 5;
+    let sawPlaced = false;
+    let bowPlaced = false;
+    let laserPlaced = false;
+
+    for (let i = 0; i < blockCount; i++) {
+      const isFirst = i === 0;
+      const isLast = i === blockCount - 1;
+      const w = isFirst ? 205 : isLast ? Math.max(220, LOGICAL_W - cursorX) : 165 + Math.round(rng() * 35);
+
+      if (!isFirst) {
+        const stepDelta = Math.round((rng() - 0.5) * 84);
+        cursorY = Math.max(275, Math.min(455, cursorY + stepDelta));
+      }
+
+      const makePit = !isFirst && !isLast && (i === 2 || (levelNum >= 6 && i === 3 && rng() < 0.5));
+      if (makePit) {
+        const pitW = Math.min(68, 48 + levelNum * 2);
+        cursorX += pitW;
+      }
+
+      const actualW = isLast ? Math.max(210, LOGICAL_W - cursorX) : w;
+      if (actualW <= 60) break;
+
+      // Some middle/pit ground blocks are disguised vanish-on-touch blocks with identical appearance
+      const isVanishSegment = !isFirst && !isLast && rng() < 0.36;
+      if (isVanishSegment) {
+        addVanishGround(vanishGrounds, cursorX, cursorY, actualW);
+      } else {
+        addTerrainBlock(terrainBlocks, cursorX, cursorY, actualW);
+      }
+
+      if (isFirst) {
+        floorButtons.push({ x: 112, y: cursorY - 14, w: 36, h: 14, action: "small", label: "SMALL", pressed: false });
+        floorButtons.push({ x: 162, y: cursorY - 14, w: 36, h: 14, action: "big", label: "BIG", pressed: false });
+      } else if (!isLast && !isVanishSegment) {
+        const hasTunnel = actualW >= 165 && rng() < 0.35;
+        if (hasTunnel) {
+          floorButtons.push({ x: cursorX + 14, y: cursorY - 14, w: 36, h: 14, action: "small", label: "SMALL", pressed: false });
+          terrainBlocks.push({ x: cursorX + 64, y: cursorY - 56, w: 46, h: 32, isGround: false });
+          const exitMode = rng() < 0.5 ? "normal" : "big";
+          floorButtons.push({ x: cursorX + 120, y: cursorY - 14, w: 40, h: 14, action: exitMode, label: exitMode.toUpperCase(), pressed: false });
+        } else {
+          const r = rng();
+          if (r < 0.48) {
+            const modes = ["small", "normal", "big"];
+            const m = modes[Math.floor(rng() * modes.length)];
+            floorButtons.push({ x: cursorX + 26, y: cursorY - 14, w: 38, h: 14, action: m, label: m.toUpperCase(), pressed: false });
+          } else if (allowTrapPads && r < 0.78) {
+            floorButtons.push({ x: cursorX + Math.round(actualW * 0.45), y: cursorY - 14, w: 36, h: 14, action: "trap", label: "TRAP!", pressed: false });
+          }
+
+          if (allowSaws && !sawPlaced && (levelNum === 4 || rng() < 0.45)) {
+            sawPlaced = true;
+            const cx = cursorX + actualW * 0.55;
+            saws.push({
+              cx, cy: cursorY - 22, baseCx: cx, baseCy: cursorY - 22, r: 14, angle: 0, spinSpeed: 8.0,
+              moveAmpX: Math.min(30, actualW * 0.18), moveAmpY: 0, moveSpeed: 2.0, phase: rng() * Math.PI * 2
+            });
+          } else if (allowBows && !bowPlaced && (levelNum === 5 || rng() < 0.45)) {
+            bowPlaced = true;
+            bows.push({ x: Math.min(LOGICAL_W - 40, cursorX + actualW - 14), y: cursorY - 32, dir: -1, cooldown: 0.8, interval: 2.1 });
+          } else if (allowLasers && !laserPlaced && (levelNum === 6 || rng() < 0.45)) {
+            laserPlaced = true;
+            lasers.push({
+              x: cursorX + Math.round(actualW * 0.55), yTop: Math.max(120, cursorY - 115), yBottom: cursorY,
+              w: 7, cycleTimer: rng() * 2.0, onDuration: 0.95, offDuration: 1.35, active: true
+            });
+          } else if (rng() < 0.42) {
+            const spikeW = 28, spikeH = 18, spikeX = cursorX + Math.round(actualW * 0.55), hiddenTrap = rng() < 0.5;
+            spikes.push({
+              x: spikeX, baseY: cursorY, y: hiddenTrap ? cursorY + spikeH : cursorY - spikeH,
+              w: spikeW, h: spikeH, hidden: hiddenTrap, triggered: !hiddenTrap, triggerDist: 88
+            });
+          }
+        }
+      }
+
+      if (isLast) {
+        const portalCount = levelNum >= 6 ? 3 : 2;
+        const correctIndex = Math.floor(rng() * portalCount);
+        const spacing = Math.floor((actualW - 44) / portalCount);
+        for (let p = 0; p < portalCount; p++) {
+          portals.push({ x: cursorX + 20 + p * spacing, y: cursorY - 48, w: 28, h: 48, isCorrect: p === correctIndex, tag: `P${p + 1}` });
+        }
+      }
+
+      cursorX += actualW;
+      if (cursorX >= LOGICAL_W) break;
+    }
+
+    return { levelNum, subtitle, spawn: { x: 42, y: 395 }, terrainBlocks, vanishGrounds, spikes, saws, bows, arrows, lasers, floorButtons, portals };
+  }
+
+  const player = {
+    x: 42, y: 395, w: SIZE_PRESETS.normal.w, h: SIZE_PRESETS.normal.h,
+    sizeKey: "normal", vx: 0, vy: 0, onGround: false, coyoteTimer: 0, jumpBuffer: 0, deadTimer: 0
+  };
+
+  let currentLevelData = generateLevel(progress.currentLevel);
+  levelSubtitle.textContent = currentLevelData.subtitle;
+
+  function getActiveSolids() {
+    return [...currentLevelData.terrainBlocks, ...currentLevelData.vanishGrounds.filter((v) => !v.gone)];
+  }
+
+  function canGrowTo(newW, newH) {
+    const testRect = { x: player.x + (player.w - newW) * 0.5, y: player.y + player.h - newH, w: newW, h: newH };
+    for (const plat of getActiveSolids()) {
+      if (overlaps(testRect, plat)) return false;
+    }
+    return true;
+  }
+
+  function setPlayerSize(key, showMsg = true) {
+    if (!SIZE_PRESETS[key] || player.sizeKey === key) return;
+    const preset = SIZE_PRESETS[key];
+    if (!canGrowTo(preset.w, preset.h)) {
+      if (showMsg) showToast("Low roof! Bahar nikal kar bade hon!");
+      return;
+    }
+    const prevBottom = player.y + player.h;
+    const prevCenterX = player.x + player.w * 0.5;
+    player.sizeKey = key;
+    player.w = preset.w;
+    player.h = preset.h;
+    player.x = Math.max(0, Math.min(LOGICAL_W - player.w, prevCenterX - player.w * 0.5));
+    player.y = prevBottom - player.h;
+    hudSize.textContent = preset.label;
+    playTone(key === "small" ? 640 : key === "big" ? 240 : 420, 0.09, "triangle", 0.06);
+    if (showMsg) showToast(`Button Pressed: ${preset.label}`);
+  }
+
+  function resetPlayerToLevelStart() {
+    currentLevelData = generateLevel(progress.currentLevel);
+    levelSubtitle.textContent = currentLevelData.subtitle;
+    player.sizeKey = "normal";
+    player.w = SIZE_PRESETS.normal.w;
+    player.h = SIZE_PRESETS.normal.h;
+    hudSize.textContent = SIZE_PRESETS.normal.label;
+    player.x = currentLevelData.spawn.x;
+    player.y = currentLevelData.spawn.y;
+    player.vx = 0; player.vy = 0; player.onGround = false;
+    player.coyoteTimer = 0; player.jumpBuffer = 0; player.deadTimer = 0;
+  }
+
+  function loadLevel(lvl, showMsg = true) {
+    progress.currentLevel = Math.max(1, lvl);
+    ensureLevelEntry(progress.currentLevel);
+    saveState();
+    resetPlayerToLevelStart();
+    if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  renderHistoryUI();
+    draw();
+    if (showMsg) showToast(`Level ${progress.currentLevel}`);
+  }
+
+  function triggerDeath(reason = "Trap!") {
+    if (player.deadTimer > 0) return;
+    player.deadTimer = 0.3;
+    progress.totalDeaths += 1;
+    ensureLevelEntry(progress.currentLevel);
+    progress.levels[progress.currentLevel].deaths = (progress.levels[progress.currentLevel].deaths || 0) + 1;
+    saveState();
+    if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  renderHistoryUI();
+    playTone(210, 0.24, "sawtooth", 0.09, 60);
+    showToast(`GAME OVER — ${reason}`);
+  }
+
+  function completeLevel() {
+    ensureLevelEntry(progress.currentLevel);
+    progress.levels[progress.currentLevel].cleared = true;
+    const nextLvl = progress.currentLevel + 1;
+    ensureLevelEntry(nextLvl);
+    progress.currentLevel = nextLvl;
+    saveState();
+    resetPlayerToLevelStart();
+    if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  renderHistoryUI();
+    playTone(540, 0.14, "triangle", 0.08, 840);
+    showToast(`Level Clear! Next: Level ${nextLvl}`);
+  }
+
+  function requestJump() { player.jumpBuffer = 0.13; }
+
+  window.addEventListener("keydown", (e) => {
+    if (!isLandscapeMode()) return;
+    if (["ArrowLeft", "KeyA"].includes(e.code)) { keys.left = true; e.preventDefault(); }
+    else if (["ArrowRight", "KeyD"].includes(e.code)) { keys.right = true; e.preventDefault(); }
+    else if (["ArrowUp", "KeyW", "Space"].includes(e.code)) { if (!keys.jumpHeld) requestJump(); keys.jumpHeld = true; e.preventDefault(); }
+    else if (e.code === "KeyR") { resetPlayerToLevelStart(); showToast(`Level ${progress.currentLevel} Restarted`); }
+  }, { passive: false });
+
+  window.addEventListener("keyup", (e) => {
+    if (["ArrowLeft", "KeyA"].includes(e.code)) keys.left = false;
+    else if (["ArrowRight", "KeyD"].includes(e.code)) keys.right = false;
+    else if (["ArrowUp", "KeyW", "Space"].includes(e.code)) keys.jumpHeld = false;
+  });
+
+  function bindTouchHold(el, onDown, onUp) {
+    const down = (ev) => {
+      if (!isLandscapeMode()) return;
+      ev.preventDefault();
+      el.classList.add("active");
+      onDown();
+    };
+    const up = (ev) => {
+      ev.preventDefault();
+      el.classList.remove("active");
+      if (onUp) onUp();
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("pointerleave", up);
+    el.addEventListener("touchstart", down, { passive: false });
+    el.addEventListener("touchend", up, { passive: false });
+    el.addEventListener("touchcancel", up, { passive: false });
+  }
+
+  bindTouchHold(document.getElementById("btnLeft"), () => { keys.left = true; }, () => { keys.left = false; });
+  bindTouchHold(document.getElementById("btnRight"), () => { keys.right = true; }, () => { keys.right = false; });
+  bindTouchHold(document.getElementById("btnJump"), () => { if (!keys.jumpHeld) requestJump(); keys.jumpHeld = true; }, () => { keys.jumpHeld = false; });
+
+  btnSound.addEventListener("click", () => {
+    if (!isLandscapeMode()) return;
+    soundEnabled = !soundEnabled;
+    btnSound.textContent = `Sound: ${soundEnabled ? "ON" : "OFF"}`;
+  });
+
+  btnResetLevel.addEventListener("click", () => {
+    if (!isLandscapeMode()) return;
+    resetPlayerToLevelStart();
+    draw();
+    showToast(`Level ${progress.currentLevel} Restarted`);
+  });
+
+  let historyOpen = true;
+  btnToggleHistory.addEventListener("click", () => {
+    if (!isLandscapeMode()) return;
+    historyOpen = !historyOpen;
+    levelGrid.style.display = historyOpen ? "flex" : "none";
+    btnToggleHistory.textContent = historyOpen ? "Hide List" : "Show List";
+    fitCanvas();
+    draw();
+  });
+
+  btnClearHistory.addEventListener("click", () => {
+    if (!isLandscapeMode()) return;
+    localStorage.removeItem(STORAGE_KEY);
+    progress = defaultState();
+    saveState();
+    resetPlayerToLevelStart();
+    if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  renderHistoryUI();
+    draw();
+    showToast("History Cleared");
+  });
+
+  function overlaps(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function circleRectOverlap(cx, cy, r, rect) {
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy < r * r;
+  }
+
+  let worldTime = 0;
+  let lastTime = performance.now();
+
+  function update(dt) {
+    if (!isLandscapeMode()) return;
+    worldTime += dt;
+
+    if (player.deadTimer > 0) {
+      player.deadTimer -= dt;
+      if (player.deadTimer <= 0) resetPlayerToLevelStart();
+      return;
+    }
+
+    const preset = SIZE_PRESETS[player.sizeKey] || SIZE_PRESETS.normal;
+    const moveSpeed = 295 * preset.speedScale;
+    const gravity = 1520;
+    const jumpVel = -585 * preset.jumpScale;
+
+    player.vx = ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * moveSpeed;
+    if (player.onGround) player.coyoteTimer = 0.09;
+    else player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+
+    if (player.jumpBuffer > 0) player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+    if (player.jumpBuffer > 0 && player.coyoteTimer > 0) {
+      player.vy = jumpVel;
+      player.onGround = false;
+      player.coyoteTimer = 0;
+      player.jumpBuffer = 0;
+      playTone(360, 0.11, "sine", 0.07, 560);
+    }
+
+    if (!keys.jumpHeld && player.vy < -180) player.vy += gravity * 0.85 * dt;
+    player.vy = Math.min(860, player.vy + gravity * dt);
+
+    player.x += player.vx * dt;
+    player.x = Math.max(0, Math.min(LOGICAL_W - player.w, player.x));
+
+    const solidList = getActiveSolids();
+    for (const plat of solidList) {
+      if (overlaps(player, plat)) {
+        if (player.vx > 0) player.x = plat.x - player.w;
+        else if (player.vx < 0) player.x = plat.x + plat.w;
+      }
+    }
+
+    const prevBottom = player.y + player.h;
+    player.y += player.vy * dt;
+    player.onGround = false;
+
+    for (const plat of solidList) {
+      if (overlaps(player, plat)) {
+        if (player.vy >= 0 && prevBottom <= plat.y + 18) {
+          player.y = plat.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+        } else if (player.vy < 0) {
+          player.y = plat.y + plat.h;
+          player.vy = 0;
+        }
+      }
+    }
+
+    // Touch-to-vanish ground blocks: disappear immediately on contact/touch
+    for (const vg of currentLevelData.vanishGrounds) {
+      if (vg.gone) continue;
+      const touchingTop = player.x + player.w > vg.x + 1 && player.x < vg.x + vg.w - 1 && Math.abs((player.y + player.h) - vg.y) <= 3;
+      if (touchingTop || overlaps(player, vg)) {
+        vg.gone = true;
+        player.onGround = false;
+        playTone(300, 0.07, "triangle", 0.05, 140);
+      }
+    }
+
+    for (const btn of currentLevelData.floorButtons) {
+      if (overlaps(player, btn)) {
+        if (!btn.pressed) {
+          btn.pressed = true;
+          if (btn.action === "trap") {
+            triggerDeath("Trap Button! Jump karke skip karna tha!");
+            return;
+          } else {
+            setPlayerSize(btn.action, true);
+          }
+        }
+      } else {
+        btn.pressed = false;
+      }
+    }
+
+    const pCenterX = player.x + player.w * 0.5;
+    for (const sp of currentLevelData.spikes) {
+      if (sp.hidden && !sp.triggered) {
+        if (Math.abs(pCenterX - (sp.x + sp.w * 0.5)) <= sp.triggerDist) {
+          sp.triggered = true;
+          sp.y = sp.baseY - sp.h;
+          playTone(680, 0.07, "square", 0.045, 920);
+        }
+      }
+      const hitbox = { x: sp.x + 4, y: sp.y + 4, w: Math.max(4, sp.w - 8), h: Math.max(4, sp.h - 4) };
+      if (overlaps(player, hitbox)) { triggerDeath("Spikes!"); return; }
+    }
+
+    for (const saw of currentLevelData.saws) {
+      saw.angle += saw.spinSpeed * dt;
+      saw.cx = saw.baseCx + Math.sin(worldTime * saw.moveSpeed + saw.phase) * saw.moveAmpX;
+      saw.cy = saw.baseCy + Math.cos(worldTime * saw.moveSpeed + saw.phase) * saw.moveAmpY;
+      if (circleRectOverlap(saw.cx, saw.cy, saw.r - 2, player)) { triggerDeath("Saw (Ari)!"); return; }
+    }
+
+    for (const bow of currentLevelData.bows) {
+      bow.cooldown -= dt;
+      if (bow.cooldown <= 0) {
+        bow.cooldown = bow.interval;
+        currentLevelData.arrows.push({ x: bow.x + bow.dir * 14, y: bow.y + 5, vx: bow.dir * 275, w: 18, h: 5 });
+        playTone(760, 0.05, "triangle", 0.035, 420);
+      }
+    }
+
+    for (let i = currentLevelData.arrows.length - 1; i >= 0; i--) {
+      const ar = currentLevelData.arrows[i];
+      ar.x += ar.vx * dt;
+      if (overlaps(player, ar)) { triggerDeath("Arrow!"); return; }
+      if (ar.x < -30 || ar.x > LOGICAL_W + 30) currentLevelData.arrows.splice(i, 1);
+    }
+
+    for (const lz of currentLevelData.lasers) {
+      lz.cycleTimer += dt;
+      const period = lz.onDuration + lz.offDuration;
+      const t = lz.cycleTimer % period;
+      lz.active = t < lz.onDuration;
+      if (lz.active) {
+        const beamRect = { x: lz.x - 2, y: lz.yTop, w: lz.w + 4, h: lz.yBottom - lz.yTop };
+        if (overlaps(player, beamRect)) { triggerDeath("Laser!"); return; }
+      }
+    }
+
+    for (const pt of currentLevelData.portals) {
+      if (overlaps(player, pt)) {
+        if (pt.isCorrect) completeLevel();
+        else triggerDeath(`Wrong Portal (${pt.tag})! Game Over`);
+        return;
+      }
+    }
+
+    if (player.y > LOGICAL_H + 24) {
+      triggerDeath("Gaddhe mein gir gaye!");
+    }
+  }
+
+  function drawNormalGroundBlock(b) {
+    ctx.fillStyle = "#1b2436";
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = "#141b29";
+    ctx.fillRect(b.x, b.y + 18, b.w, Math.max(0, b.h - 18));
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(b.x, b.y, b.w, 6);
+    ctx.strokeStyle = "#2b3954";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+  }
+
+  function draw() {
+    fitCanvas();
+    const cw = Math.max(1, canvas.width);
+    const ch = Math.max(1, canvas.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+
+    if (!isLandscapeMode()) return;
+
+    ctx.scale(cw / LOGICAL_W, ch / LOGICAL_H);
+
+    const grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    grad.addColorStop(0, "#0b1120");
+    grad.addColorStop(1, "#131c31");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.05)";
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx <= LOGICAL_W; gx += 48) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, LOGICAL_H); ctx.stroke(); }
+    for (let gy = 0; gy <= LOGICAL_H; gy += 48) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(LOGICAL_W, gy); ctx.stroke(); }
+
+    ctx.fillStyle = "rgba(148, 163, 184, 0.08)";
+    ctx.font = "800 92px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`LVL ${progress.currentLevel}`, LOGICAL_W * 0.5, LOGICAL_H * 0.44);
+    ctx.textAlign = "start";
+
+    for (const b of currentLevelData.terrainBlocks) {
+      if (b.isGround) {
+        drawNormalGroundBlock(b);
+      } else {
+        ctx.fillStyle = "#263248";
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(b.x, b.y + b.h - 4, b.w, 4);
+      }
+    }
+
+    // Drawn with the exact same style as normal ground blocks (no highlight) until touched
+    for (const vg of currentLevelData.vanishGrounds) {
+      if (!vg.gone) {
+        drawNormalGroundBlock(vg);
+      }
+    }
+
+    for (const btn of currentLevelData.floorButtons) {
+      const btnH = btn.pressed ? Math.max(5, btn.h - 6) : btn.h;
+      const btnY = btn.y + (btn.h - btnH);
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(btn.x - 2, btn.y + btn.h - 4, btn.w + 4, 4);
+
+      if (btn.action === "small") ctx.fillStyle = "#22d3ee";
+      else if (btn.action === "big") ctx.fillStyle = "#fbbf24";
+      else if (btn.action === "normal") ctx.fillStyle = "#a78bfa";
+      else ctx.fillStyle = "#f43f5e";
+
+      ctx.fillRect(btn.x, btnY, btn.w, btnH);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 9px system-ui, sans-serif";
+      ctx.fillText(btn.label, btn.x - 1, btn.y - 5);
+    }
+
+    for (const sp of currentLevelData.spikes) {
+      if (sp.hidden && !sp.triggered) continue;
+      const teeth = 3;
+      const toothW = sp.w / teeth;
+      ctx.fillStyle = "#f43f5e";
+      for (let t = 0; t < teeth; t++) {
+        const tx = sp.x + t * toothW;
+        ctx.beginPath();
+        ctx.moveTo(tx, sp.y + sp.h);
+        ctx.lineTo(tx + toothW * 0.5, sp.y);
+        ctx.lineTo(tx + toothW, sp.y + sp.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    for (const saw of currentLevelData.saws) {
+      ctx.save();
+      ctx.translate(saw.cx, saw.cy);
+      ctx.rotate(saw.angle);
+      const teeth = 8;
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath();
+      for (let i = 0; i < teeth * 2; i++) {
+        const rad = i % 2 === 0 ? saw.r + 4 : saw.r - 4;
+        const a = (i * Math.PI) / teeth;
+        const px = Math.cos(a) * rad;
+        const py = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const bow of currentLevelData.bows) {
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(bow.x, bow.y + 8, 12, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+    }
+    for (const ar of currentLevelData.arrows) {
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(ar.x, ar.y, ar.w, ar.h);
+    }
+
+    for (const lz of currentLevelData.lasers) {
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(lz.x - 4, lz.yTop - 6, lz.w + 8, 8);
+      if (lz.active) {
+        ctx.fillStyle = "rgba(244, 63, 94, 0.25)";
+        ctx.fillRect(lz.x - 4, lz.yTop, lz.w + 8, lz.yBottom - lz.yTop);
+        ctx.fillStyle = "#ff2a55";
+        ctx.fillRect(lz.x, lz.yTop, lz.w, lz.yBottom - lz.yTop);
+      }
+    }
+
+    for (const pt of currentLevelData.portals) {
+      ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+      ctx.fillRect(pt.x - 3, pt.y - 3, pt.w + 6, pt.h + 6);
+      ctx.fillStyle = "#10b981";
+      ctx.fillRect(pt.x, pt.y, pt.w, pt.h);
+      ctx.fillStyle = "#d1fae5";
+      ctx.fillRect(pt.x + 6, pt.y + 7, pt.w - 12, pt.h - 14);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 10px system-ui, sans-serif";
+      ctx.fillText(pt.tag, pt.x + 4, pt.y - 6);
+    }
+
+    ctx.fillStyle = player.deadTimer > 0 ? "#f43f5e" : "#38bdf8";
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.fillStyle = "#082f49";
+    const eyeW = Math.max(3, Math.round(player.w * 0.14));
+    const eyeH = Math.max(3, Math.round(player.h * 0.14));
+    const eyeX1 = player.vx < 0 ? player.x + Math.round(player.w * 0.18) : player.x + Math.round(player.w * 0.48);
+    const eyeY = player.y + Math.round(player.h * 0.25);
+    ctx.fillRect(eyeX1, eyeY, eyeW, eyeH);
+    ctx.fillRect(eyeX1 + eyeW + 2, eyeY, eyeW, eyeH);
+  }
+
+  function stepFrame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    update(dt);
+    draw();
+  }
+
+  function loop(now) {
+    stepFrame(now);
+    requestAnimationFrame(loop);
+  }
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  renderHistoryUI();
+  draw();
+  requestAnimationFrame(loop);
+  setInterval(() => stepFrame(performance.now()), 50);
+})();
+</script>
+</body>
+</html>
